@@ -12,10 +12,10 @@
 // Jos jokin lähde ei vastaa, sen edellinen data säilyy data.js:ssä. Ajo: node update_data.mjs
 
 import fs from 'node:fs';
-import zlib from 'node:zlib';
 import { usMonthlyAverage } from './yields.mjs';
 import { finishWeekly } from './weekly.mjs';
 import { parseIsmTitle } from './ism.mjs';
+import { pdfText, setPmi } from './spg.mjs';
 
 const UA = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' };
 const KK = ['tammi', 'helmi', 'maalis', 'huhti', 'touko', 'kesä', 'heinä', 'elo', 'syys', 'loka', 'marras', 'joulu'];
@@ -250,23 +250,6 @@ if (ismHist.length >= 13) {
 // Luvut ovat vain tiedotteiden PDF:issä. Ennakko (flash) julkaistaan kuun lopulla ja lopullinen
 // luku seuraavan kuun alussa; lopullinen korvaa ennakon. Flash-tiedotteessa on myös edellisen
 // kuun lopullinen luku, esim. "Flash Eurozone Manufacturing PMI: 52.9 (October: 52.7)".
-function pdfText(buf) {
-  const s = buf.toString('latin1');
-  let txt = '';
-  for (const m of s.matchAll(/stream\r?\n/g)) {
-    const st = m.index + m[0].length, en = s.indexOf('endstream', st);
-    let d;
-    try { d = zlib.inflateSync(buf.subarray(st, en)).toString('latin1'); } catch { continue; }
-    for (const p of d.matchAll(/\[([^\]]*)\]\s*TJ|\(((?:\\.|[^\\)])*)\)\s*Tj|(ET)/g)) {
-      if (p[3]) { txt += '\n'; continue; }
-      if (p[1] != null) {
-        for (const q of p[1].matchAll(/\(((?:\\.|[^\\)])*)\)|(-?\d+\.?\d*)/g))
-          txt += q[1] != null ? q[1] : (Number(q[2]) < -200 ? ' ' : '');
-      } else txt += p[2];
-    }
-  }
-  return txt.replace(/\\([()])/g, '$1').replace(/[ \t]+/g, ' ');
-}
 const SPG_RELEASES = [
   [/^(S&P Global|HCOB) Flash Eurozone PMI$/, 'ez', 'flash', 'Eurozone'],
   [/^(S&P Global|HCOB) Eurozone Manufacturing PMI$/, 'ez', 'final', 'Eurozone'],
@@ -276,13 +259,7 @@ const SPG_RELEASES = [
 const prevMonth = (y, m) => (m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`);
 let spgHist = { ez: [], us: [] };
 try { spgHist = JSON.parse(fs.readFileSync('spg_pmi_history.json', 'utf8')); } catch { /* tyhjä */ }
-function spgSet(region, month, value, flash) {
-  if (!(value >= 25 && value <= 75)) return;
-  const arr = spgHist[region];
-  const e = arr.find(p => p.month === month);
-  if (!e) arr.push({ month, value, flash });
-  else if (!flash || e.flash) { e.value = value; e.flash = flash; } // ennakko ei korvaa lopullista
-}
+const spgSet = (region, month, value, flash) => setPmi(spgHist, region, month, value, flash);
 try {
   const r = await fetch('https://www.pmi.spglobal.com/Public/Release/PressReleases', { headers: UA, signal: AbortSignal.timeout(30000) });
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
