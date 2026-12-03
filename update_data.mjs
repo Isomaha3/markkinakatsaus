@@ -340,9 +340,10 @@ for (const [region, key, label] of [['ez', 'pmi_ez', 'Euroalue PMI'], ['us', 'pm
 }
 
 // OECD: G20 Composite Leading Indicator (100 = pitkän aikavälin trendi)
-// Haku on palauttanut GitHub Actionsissa HTTP 500 joka kerta (23.11. alkaen), vaikka sama osoite
-// toimi koneelta. Lokiin kirjataan siksi vastauksen palvelinotsakkeet ja rungon alku, jotta syy
-// (esim. palvelimen virheilmoitus tai pilvipalvelun IP-esto) näkyy Actions-lokista.
+// Noden fetch lähettää oletuksena otsakkeen 'Accept-Language: *', johon OECD:n palvelin vastaa
+// HTTP 500 "Internal server error" (testattu GitHub Actionsissa 3.12.2026: ilman kieltä 500,
+// 'Accept-Language: en' 200). Siksi kieli annetaan aina. Epäonnistuneen haun vastaus kirjataan lokiin.
+const OECD_HEADERS = { ...UA, 'Accept-Language': 'en' };
 
 try {
   const start = monthGrid[0];
@@ -350,7 +351,7 @@ try {
   // OECD:n rajapinta antaa välillä tilapäisen HTTP 500/429 -virheen, joten yritetään muutaman kerran
   let r;
   for (let i = 1; i <= 4; i++) {
-    r = await fetch(url, { headers: UA, signal: AbortSignal.timeout(60000) }).catch(e => ({ ok: false, status: e.message }));
+    r = await fetch(url, { headers: OECD_HEADERS, signal: AbortSignal.timeout(60000) }).catch(e => ({ ok: false, status: e.message }));
     if (r.ok) break;
     console.log(`  OECD yritys ${i}: HTTP ${r.status}${await oecdErrorDetail(r)}`);
     await new Promise(res => setTimeout(res, 15000 * i));
