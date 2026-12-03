@@ -6,22 +6,12 @@ jobs:
   probe:
     runs-on: ubuntu-latest
     steps:
-      - name: Kokeile CLI-lähteitä
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Node fetch -koe
         run: |
-          UA='Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36'
-          probe() { echo "=== $1"; curl -sS -m 60 -A "$UA" -o out.txt -w 'HTTP %{http_code} %{size_download} B %{time_total}s\n' "$1"; head -c 400 out.txt | tr '\n' ' '; echo; echo; }
-          probe 'https://sdmx.oecd.org/public/rest/data/OECD.SDD.STES,DSD_STES@DF_CLI,/G20.M.LI...AA...H?startPeriod=2025-01&format=csv'
-          probe 'https://sdmx.oecd.org/public/rest/data/OECD.SDD.STES,DSD_STES@DF_CLI,/G20.M.LI...AA...H?startPeriod=2025-01&format=csvfile'
-          probe 'https://sdmx.oecd.org/public/rest/data/OECD.SDD.STES,DSD_STES@DF_CLI,4.1/G20.M.LI...AA...H?startPeriod=2025-01&format=csvfile'
-          probe 'https://sdmx.oecd.org/public/rest/data/OECD.SDD.STES,DSD_STES@DF_CLI,/USA.M.LI...AA...H?startPeriod=2025-01&format=csvfile'
-          probe 'https://sdmx.oecd.org/public/rest/data/OECD.SDD.STES,DSD_STES@DF_CLI,/G20.M.LI...AA...H?startPeriod=2025-01'
-          probe 'https://sdmx.oecd.org/public/rest/dataflow/OECD.SDD.STES/DSD_STES@DF_CLI/latest'
-          probe 'https://api.db.nomics.world/v22/series/OECD/DSD_STES@DF_CLI?dimensions=%7B%22REF_AREA%22%3A%5B%22G20%22%5D%7D&observations=1&limit=20'
-          probe 'https://api.db.nomics.world/v22/datasets/OECD/DSD_STES@DF_CLI'
-          echo "=== DBnomics G20 sarjat"; curl -sS -m 60 'https://api.db.nomics.world/v22/series/OECD/DSD_STES@DF_CLI?dimensions=%7B%22REF_AREA%22%3A%5B%22G20%22%5D%7D&observations=1&limit=50' | python3 -c "
-          import json,sys
-          d=json.load(sys.stdin)
-          print('indexed_at', d.get('dataset',{}).get('indexed_at'))
-          for s in d.get('series',{}).get('docs',[]):
-              print(s['series_code'], s.get('series_name','')[:90], s['period'][-1] if s.get('period') else '', s['value'][-1] if s.get('value') else '')
-          "
+          START=$(node -e "const M=Number(process.argv[1]);const n=new Date();const d=new Date(Date.UTC(n.getUTCFullYear(),n.getUTCMonth()-(M-1),1));console.log(d.toISOString().slice(0,7))" "$(grep -oP '^const MONTHS = \K[0-9]+' update_data.mjs)")
+          echo "monthGrid[0] = $START"
+          node probe.mjs "$START"
