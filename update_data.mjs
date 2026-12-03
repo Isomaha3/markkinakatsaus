@@ -15,6 +15,7 @@ import fs from 'node:fs';
 import zlib from 'node:zlib';
 import { usMonthlyAverage } from './yields.mjs';
 import { finishWeekly } from './weekly.mjs';
+import { oecdErrorDetail } from './oecd.mjs';
 
 const UA = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' };
 const KK = ['tammi', 'helmi', 'maalis', 'huhti', 'touko', 'kesä', 'heinä', 'elo', 'syys', 'loka', 'marras', 'joulu'];
@@ -339,6 +340,10 @@ for (const [region, key, label] of [['ez', 'pmi_ez', 'Euroalue PMI'], ['us', 'pm
 }
 
 // OECD: G20 Composite Leading Indicator (100 = pitkän aikavälin trendi)
+// Haku on palauttanut GitHub Actionsissa HTTP 500 joka kerta (23.11. alkaen), vaikka sama osoite
+// toimi koneelta. Lokiin kirjataan siksi vastauksen palvelinotsakkeet ja rungon alku, jotta syy
+// (esim. palvelimen virheilmoitus tai pilvipalvelun IP-esto) näkyy Actions-lokista.
+
 try {
   const start = monthGrid[0];
   const url = `https://sdmx.oecd.org/public/rest/data/OECD.SDD.STES,DSD_STES@DF_CLI,/G20.M.LI...AA...H?startPeriod=${start}&format=csv`;
@@ -347,7 +352,7 @@ try {
   for (let i = 1; i <= 4; i++) {
     r = await fetch(url, { headers: UA, signal: AbortSignal.timeout(60000) }).catch(e => ({ ok: false, status: e.message }));
     if (r.ok) break;
-    console.log(`  OECD yritys ${i}: HTTP ${r.status}`);
+    console.log(`  OECD yritys ${i}: HTTP ${r.status}${await oecdErrorDetail(r)}`);
     await new Promise(res => setTimeout(res, 15000 * i));
   }
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
