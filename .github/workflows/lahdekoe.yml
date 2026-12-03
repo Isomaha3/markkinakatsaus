@@ -10,8 +10,5 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
-      - name: Node fetch -koe
-        run: |
-          START=$(node -e "const M=Number(process.argv[1]);const n=new Date();const d=new Date(Date.UTC(n.getUTCFullYear(),n.getUTCMonth()-(M-1),1));console.log(d.toISOString().slice(0,7))" "$(grep -oP '^const MONTHS = \K[0-9]+' update_data.mjs)")
-          echo "monthGrid[0] = $START"
-          node probe.mjs "$START"
+      - name: Koko päivitys korjauksella (ei tallenneta)
+        run: node update_data.mjs
