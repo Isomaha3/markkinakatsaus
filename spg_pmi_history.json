@@ -19,7 +19,12 @@
   },
   {
    "month": "2026-11",
-   "value": 54.5,
+   "value": 53.8,
+   "flash": false
+  },
+  {
+   "month": "2026-12",
+   "value": 52.2,
    "flash": true
   }
  ]
